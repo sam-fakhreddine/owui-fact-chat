@@ -1,0 +1,22 @@
+{
+  "name": "owui-fact-chat",
+  "version": "1.0.0",
+  "private": true,
+  "description": "A fact-first chat friend: Open WebUI, offline Wikipedia and web search, with your own model.",
+  "type": "module",
+  "engines": {
+    "node": ">=22.18"
+  },
+  "scripts": {
+    "apply": "node scripts/apply.ts",
+    "check": "node scripts/check-endpoint.ts",
+    "ask": "node scripts/ask.ts",
+    "typecheck": "tsc --noEmit",
+    "screenshot": "node tests/screenshot.ts"
+  },
+  "devDependencies": {
+    "@types/node": "^26.6.11",
+    "playwright": "^1.65.1",
+    "typescript": "^7.0.2"
+  }
+}

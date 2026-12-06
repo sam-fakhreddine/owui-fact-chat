@@ -1,0 +1,182 @@
+# Fact-first chat friend: Open WebUI + offline Wikipedia (Kiwix) + web search, with your own model server.
+# Settings come from .env (copy .env.example). Every port binds to 127.0.0.1 only: nothing is reachable
+# from other machines unless you change that yourself.
+#
+# Profiles (turn on with --profile, or COMPOSE_PROFILES in .env):
+#   searxng   a private SearXNG for web search (no key needed). Skip it when you use a Brave key.
+#   llamacpp  a local llama.cpp model server. Skip it when you bring your own endpoint.
+name: fact-chat
+
+services:
+  open-webui:
+    # v0.13.5, released 2026-11-25. Pinned by digest so an upstream re-push cannot change what you run.
+    image: ghcr.io/open-webui/open-webui:v0.13.5@sha256:e0dc5a8bf5c71cadf339d1e7b9408b357da75fb2854f82cad57a1609fadf2a22
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:${OWUI_PORT:-12800}:8080"
+    env_file:
+      # Optional: your ComfyUI workflow settings (COMFYUI_WORKFLOW, COMFYUI_WORKFLOW_NODES, IMAGE_GENERATION_MODEL). See README.
+      - { path: ./pictures.env, required: false }
+    environment:
+      WEBUI_NAME: "Fact Chat"
+      WEBUI_URL: "http://127.0.0.1:${OWUI_PORT:-12800}"
+      WEBUI_SECRET_KEY: "${WEBUI_SECRET_KEY:?set WEBUI_SECRET_KEY in .env}"
+      # The first admin account is made from these at first start; the apply script signs in with them.
+      WEBUI_ADMIN_EMAIL: "${ADMIN_EMAIL:?set ADMIN_EMAIL in .env}"
+      WEBUI_ADMIN_PASSWORD: "${ADMIN_PASSWORD:?set ADMIN_PASSWORD in .env}"
+      WEBUI_ADMIN_NAME: "Admin"
+      # Settings live in this file and .env, not in the Admin panel: a panel edit is lost at restart.
+      ENABLE_PERSISTENT_CONFIG: "false"
+      ENABLE_SIGNUP: "false"
+      DEFAULT_USER_ROLE: "pending"
+      ENABLE_API_KEYS: "true"
+      # Privacy: no update checks, no telemetry, no model downloads, user names never sent to the model server.
+      OFFLINE_MODE: "true"
+      ENABLE_VERSION_UPDATE_CHECK: "false"
+      SCARF_NO_ANALYTICS: "true"
+      DO_NOT_TRACK: "true"
+      ANONYMIZED_TELEMETRY: "false"
+      ENABLE_COMMUNITY_SHARING: "false"
+      ENABLE_FORWARD_USER_INFO_HEADERS: "false"
+      ENABLE_EVALUATION_ARENA_MODELS: "false"
+      # Your model server: any OpenAI-compatible endpoint (llama.cpp, Ollama, LM Studio, vLLM, OpenRouter, OpenAI).
+      ENABLE_OLLAMA_API: "false"
+      ENABLE_OPENAI_API: "true"
+      OPENAI_API_BASE_URLS: "${CHAT_API_BASE_URL:?set CHAT_API_BASE_URL in .env}"
+      OPENAI_API_KEYS: "${CHAT_API_KEY:-none}"
+      OPENAI_API_CONFIGS: "${CHAT_API_CONFIGS:-}"   # optional: extra headers for your endpoint, see .env.example
+      TASK_MODEL_EXTERNAL: "${CHAT_MODEL:?set CHAT_MODEL in .env}"
+      DEFAULT_MODELS: "fact-friend"
+      # Tools are called by the model itself (native function calling), the way the fact-first prompt expects.
+      DEFAULT_MODEL_PARAMS: '{"function_calling": "native"}'
+      # Tools load directly, so the prompt can name them. Tool search would hide them behind search_tools/call_tool.
+      ENABLE_TOOL_SEARCH: "false"
+      ENABLE_TITLE_GENERATION: "true"
+      ENABLE_FOLLOW_UP_GENERATION: "true"
+      ENABLE_TAGS_GENERATION: "false"
+      ENABLE_AUTOCOMPLETE_GENERATION: "false"
+      ENABLE_SEARCH_QUERY_GENERATION: "false"
+      ENABLE_RETRIEVAL_QUERY_GENERATION: "false"
+      # Web search: "searxng" (the profile below, no key) or "brave" (set BRAVE_SEARCH_API_KEY).
+      ENABLE_WEB_SEARCH: "true"
+      WEB_SEARCH_ENGINE: "${WEB_SEARCH_ENGINE:-searxng}"
+      WEB_SEARCH_RESULT_COUNT: "5"
+      SEARXNG_QUERY_URL: "http://searxng:8080/search?q=<query>"
+      BRAVE_SEARCH_API_KEY: "${BRAVE_SEARCH_API_KEY:-}"
+      BYPASS_WEB_SEARCH_EMBEDDING_AND_RETRIEVAL: "true"   # pages go straight to the model, no embedding step
+      # Code runs in the browser tab only, never on the server.
+      ENABLE_CODE_EXECUTION: "true"
+      CODE_EXECUTION_ENGINE: "pyodide"
+      ENABLE_CODE_INTERPRETER: "true"
+      CODE_INTERPRETER_ENGINE: "pyodide"
+      ENABLE_PIP_INSTALL_FRONTMATTER_REQUIREMENTS: "false"   # a tool cannot pip-install packages into this container
+      # Pictures with ComfyUI: off unless you run ComfyUI yourself and set COMFYUI_BASE_URL. See README.
+      ENABLE_IMAGE_GENERATION: "${ENABLE_PICTURES:-false}"
+      IMAGE_GENERATION_ENGINE: "comfyui"
+      COMFYUI_BASE_URL: "${COMFYUI_BASE_URL:-}"
+      AIOHTTP_CLIENT_TIMEOUT: "600"           # slow local models can take minutes on a long answer
+      DEFAULT_INTERFACE_SETTINGS: '{"widescreenMode": true, "largeTextAsFile": true}'
+    volumes:
+      - owui-data:/app/backend/data
+      # UI fixes: the (i) info button opens a scrollable pop-up, and plain-text code blocks wrap without line numbers.
+      - ./settings/ui/loader.js:/app/build/static/loader.js:ro
+    extra_hosts:
+      - "host.docker.internal:host-gateway"   # reach a model server running on this machine (Ollama, LM Studio)
+    depends_on:
+      kiwix:
+        condition: service_healthy
+    security_opt: [no-new-privileges:true]
+    cap_drop: [ALL]
+    cap_add: [CHOWN, DAC_OVERRIDE, FOWNER, SETGID, SETUID]   # the image fixes data-folder ownership at start
+    mem_limit: 3g
+    memswap_limit: 3g
+    pids_limit: 512
+    healthcheck:
+      test: ["CMD", "curl", "-sf", "http://127.0.0.1:8080/health"]
+      interval: 30s
+      timeout: 5s
+      retries: 5
+      start_period: 120s
+
+  kiwix:
+    # Offline Wikipedia. Put your .zim file in ./zim and set ZIM_FILE in .env.
+    image: ghcr.io/kiwix/kiwix-serve:3.8.2@sha256:e478554a9920412eeb5ce1d73f24e4b28445ebed233187cdd03c623c32be46a5
+    restart: unless-stopped
+    command: ["${ZIM_FILE:?set ZIM_FILE in .env}"]
+    ports:
+      - "127.0.0.1:${KIWIX_PORT:-12801}:8080"
+    volumes:
+      - ./zim:/data:ro
+    read_only: true
+    security_opt: [no-new-privileges:true]
+    cap_drop: [ALL]
+    mem_limit: 512m
+    memswap_limit: 512m
+    pids_limit: 128
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:8080/"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 20s
+
+  searxng:
+    profiles: [searxng]
+    image: docker.io/searxng/searxng:2026.11.29-254cb8159@sha256:ed612bcab7f48e67f0bb70c8aa0b9a8741cc2fa5d3b1ec21ad220441d7187c3f
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:${SEARXNG_PORT:-12802}:8080"
+    environment:
+      SEARXNG_SECRET: "${SEARXNG_SECRET:?set SEARXNG_SECRET in .env}"
+      SEARXNG_BASE_URL: "http://127.0.0.1:${SEARXNG_PORT:-12802}/"
+    volumes:
+      - ./searxng/settings.yml:/etc/searxng/settings.yml:ro
+    security_opt: [no-new-privileges:true]
+    cap_drop: [ALL]
+    cap_add: [CHOWN, SETGID, SETUID]
+    mem_limit: 512m
+    memswap_limit: 512m
+    pids_limit: 256
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:8080/healthz"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 20s
+
+  llamacpp:
+    profiles: [llamacpp]
+    # CPU build by default. For a GPU, set LLAMACPP_IMAGE in .env (see .env.example) and add compose.nvidia.yaml.
+    image: ${LLAMACPP_IMAGE:-ghcr.io/ggml-org/llama.cpp:server-b12843@sha256:d69b6baeb6a14f7a40a87154ab98dd76bf043656321c533121d6bd6e9f515cf3}
+    restart: unless-stopped
+    command:
+      - "-m"
+      - "/models/${LLAMACPP_MODEL_FILE:-model.gguf}"
+      - "--alias"
+      - "${LLAMACPP_ALIAS:-local}"   # the model id the server offers; CHAT_MODEL must match it
+      - "--jinja"
+      - "-c"
+      - "${LLAMACPP_CONTEXT:-32768}"
+      - "--host"
+      - "0.0.0.0"
+      - "--port"
+      - "8080"
+    ports:
+      - "127.0.0.1:${LLAMACPP_PORT:-12803}:8080"
+    volumes:
+      - ./models:/models:ro
+    read_only: true
+    security_opt: [no-new-privileges:true]
+    cap_drop: [ALL]
+    mem_limit: ${LLAMACPP_MEMORY:-16g}
+    memswap_limit: ${LLAMACPP_MEMORY:-16g}
+    pids_limit: 512
+    healthcheck:
+      test: ["CMD", "curl", "-sf", "http://127.0.0.1:8080/health"]
+      interval: 30s
+      timeout: 5s
+      retries: 5
+      start_period: 300s   # loading a large model from disk takes a while
+
+volumes:
+  owui-data:

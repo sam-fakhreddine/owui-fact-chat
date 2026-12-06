@@ -1,0 +1,50 @@
+{
+  "schema_version": 1,
+  "id": "fact-friend",
+  "name": "Fact Friend",
+  "description": "Looks things up before it answers: offline Wikipedia first, then the web, with the source next to each fact.",
+  "system_file": "prompts/fact-friend.md",
+  "vision_system_file": "prompts/pictures.md",
+  "pictures_system_file": "prompts/making-pictures.md",
+  "default_features": ["web_search"],
+  "capabilities": {
+    "file_upload": true,
+    "file_context": true,
+    "web_search": true,
+    "citations": true,
+    "status_updates": true,
+    "builtin_tools": true,
+    "code_interpreter": false,
+    "image_generation": false,
+    "memory": false
+  },
+  "builtin_tools_note": "Open WebUI's built-in tool groups. Each one on adds its tool definitions to every request, so only what the prompt uses stays on (skills alone were about 10K tokens in testing). image_generation follows ENABLE_PICTURES.",
+  "builtin_tools": {
+    "web_search": true,
+    "time": true,
+    "files": true,
+    "image_generation": false,
+    "skills": false,
+    "knowledge": false,
+    "memory": false,
+    "calendar": false,
+    "automations": false,
+    "notes": false,
+    "channels": false,
+    "chats": false,
+    "subagents": false,
+    "tasks": false,
+    "user_input": false,
+    "users": false,
+    "notifications": false,
+    "tools": false,
+    "visualizations": false,
+    "video_generation": false,
+    "code_interpreter": false
+  },
+  "params": { "function_calling": "native" },
+  "suggestions": [
+    { "title": ["Check a fact", "before you believe it"], "content": "Is it true that the Great Wall of China is visible from space?" },
+    { "title": ["Who was", "and when?"], "content": "Who designed the Eiffel Tower, and when was it finished?" }
+  ]
+}

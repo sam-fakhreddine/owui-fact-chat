@@ -1,0 +1,19 @@
+{
+  "schema_version": 1,
+  "tools": [
+    {
+      "id": "wiki_lookup",
+      "name": "Offline Wikipedia",
+      "file": "tools/wiki_lookup.py",
+      "needs_vision": false,
+      "valves": { "kiwix_url": "http://kiwix:8080" }
+    },
+    {
+      "id": "image_zoom",
+      "name": "Image zoom",
+      "file": "tools/image_zoom.py",
+      "needs_vision": true,
+      "valves": {}
+    }
+  ]
+}

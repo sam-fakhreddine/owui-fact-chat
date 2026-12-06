@@ -1,0 +1,29 @@
+{
+  "schema_version": 1,
+  "functions": [
+    {
+      "id": "markdown_tidy",
+      "name": "Markdown tidy",
+      "file": "functions/markdown_normalizer.py",
+      "active": true,
+      "global": true,
+      "valves": { "priority": 20, "show_debug_log": false }
+    },
+    {
+      "id": "speed_line",
+      "name": "Speed line",
+      "file": "functions/speed_line.py",
+      "active": true,
+      "global": true,
+      "valves": {}
+    },
+    {
+      "id": "deslopify",
+      "name": "Deslopify",
+      "file": "functions/deslopify_filter.py",
+      "active": false,
+      "global": true,
+      "valves": { "priority": 10, "enabled": true, "inject_voice": true }
+    }
+  ]
+}

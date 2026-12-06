@@ -1,0 +1,26 @@
+# Give the llama.cpp server an NVIDIA GPU. Needs the NVIDIA Container Toolkit on the host and
+# LLAMACPP_IMAGE set to the CUDA image in .env. Start with:
+#   docker compose -f compose.yaml -f compose.nvidia.yaml up -d
+services:
+  llamacpp:
+    command:
+      - "-m"
+      - "/models/${LLAMACPP_MODEL_FILE:-model.gguf}"
+      - "--alias"
+      - "${LLAMACPP_ALIAS:-local}"
+      - "--jinja"
+      - "-c"
+      - "${LLAMACPP_CONTEXT:-32768}"
+      - "-ngl"
+      - "999"          # every layer on the GPU; lower it if the model does not fit
+      - "--host"
+      - "0.0.0.0"
+      - "--port"
+      - "8080"
+    deploy:
+      resources:
+        reservations:
+          devices:
+            - driver: nvidia
+              count: all
+              capabilities: [gpu]

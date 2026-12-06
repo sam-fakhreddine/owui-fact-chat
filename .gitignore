@@ -1,0 +1,9 @@
+.env
+pictures.env
+.temp/
+node_modules/
+zim/
+models/
+outputs/*
+!outputs/.gitkeep
+__pycache__/

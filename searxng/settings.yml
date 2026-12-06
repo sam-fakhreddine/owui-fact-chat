@@ -1,0 +1,17 @@
+# Private SearXNG for Open WebUI's web search. Only Open WebUI talks to it, inside Docker.
+# The secret comes from SEARXNG_SECRET in .env.
+use_default_settings: true
+
+general:
+  instance_name: "fact-chat search"
+
+server:
+  limiter: false          # one private user; the rate limiter needs a Redis we do not run
+  image_proxy: false
+  public_instance: false
+
+search:
+  safe_search: 1
+  formats:
+    - html
+    - json                # Open WebUI reads results as JSON
